@@ -234,8 +234,7 @@ document.addEventListener("click",e=>{
  if(a==="autoacc"){const r=sc(S);r.fails.forEach(f=>{if(!S.acc.some(x=>x.t===f))S.acc.push({t:"Corregir — "+f})});persist();render()}
  if(a==="clr"){delete S.f[b.dataset.n];persist();sig(b.dataset.n);const c=$("#c-"+b.dataset.n);c.getContext("2d").clearRect(0,0,c.width,c.height)}
  if(a==="rep"){tab="rep";render()}
- if(a==="dlrep"){const h=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Informe de inspección</title><style>${document.querySelector("style").textContent}</style></head><body><main><div class="noprint" style="margin-bottom:12px"><button class="pri" onclick="window.print()">Imprimir / guardar PDF</button></div><div class="rep">${reporte(S)}</div></main><script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
-</body></html>`,nm="informe-"+(S.obra.contratista||"inspeccion").replace(/[^\w]+/g,"-")+"-"+hoy().split("/").join("-")+".html",f=new File([h],nm,{type:"text/html"});
+ if(a==="dlrep"){const h=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Informe de inspección</title><style>${document.querySelector("style").textContent}</style></head><body><main><div class="noprint" style="margin-bottom:12px"><button class="pri" onclick="window.print()">Imprimir / guardar PDF</button></div><div class="rep">${reporte(S)}</div></main></body></html>`,nm="informe-"+(S.obra.contratista||"inspeccion").replace(/[^\w]+/g,"-")+"-"+hoy().split("/").join("-")+".html",f=new File([h],nm,{type:"text/html"});
   if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:nm}).catch(()=>{})}else{const u=URL.createObjectURL(f),l=document.createElement("a");l.href=u;l.download=nm;l.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}}
  if(a==="print")window.print();
  if(a==="wa")window.open("https://wa.me/?text="+encodeURIComponent(resumen(S)),"_blank");
@@ -251,5 +250,6 @@ document.addEventListener("click",e=>{
 });
 render();
 </script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 </body>
 </html>
