@@ -80,7 +80,7 @@ table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border:1px solid
 .bars h3{margin:4px 0}.br{display:grid;grid-template-columns:minmax(110px,38%) 1fr 44px;gap:8px;align-items:center;margin:4px 0;font-size:.88rem}.br b{text-align:right}.pb{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.pb i{display:block;height:100%}
 .blk{margin:14px 0}.bt{display:flex;align-items:center;gap:8px;background:#1d2125;color:#fff;border-radius:6px 6px 0 0;padding:6px 10px;break-after:avoid}.bt b{background:#f5c400;color:#1d2125;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;flex:none}.bt span{flex:1;font-weight:700}.bt em{font-style:normal;font-weight:700;color:#f5c400}
 .ck{border:1px solid var(--line)}.ck tr.rno td{background:rgba(198,45,45,.12)}
-.ac td:nth-child(1){width:auto}.ac td:nth-child(3){width:96px;text-align:left}
+.ac td:nth-child(1){width:auto}.ac td:nth-child(3){width:110px;text-align:left;white-space:nowrap}
 .chip{display:inline-block;min-width:38px;text-align:center;color:#fff;border-radius:10px;padding:1px 8px;font-weight:700;font-size:.8rem}.chip.ok{background:#1f7a45}.chip.no{background:#c62d2d}.chip.na{background:#6b7280}
 .cr{color:#c62d2d;font-size:.7rem;font-weight:700;margin-left:6px}
 .ck img{max-height:90px;display:inline-block;margin:4px 4px 0 0}
@@ -164,6 +164,35 @@ function enter(c){USR=USERS.find(u=>u.cod===c);store("ci_ses",{c,t:Date.now()});
 function newPin(){const p=$("#l1").value,q2=$("#l2").value;if(!/^\d{4,6}$/.test(p)){toast("La clave debe tener de 4 a 6 números");return null}if(p!==q2){toast("Las claves no coinciden");return null}return p}
 document.addEventListener("click",()=>{if(USR)store("ci_ses",{c:USR.cod,t:Date.now()})},true);
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&/^l[012]$/.test(e.target.id||"")){const b=document.querySelector("#lb .pri");if(b)b.click()}});
+const PCSS='#pdfm table{font-size:11px}#pdfm td,#pdfm th{padding:3px 5px}#pdfm .pg>thead>tr>td,#pdfm .pg>tbody>tr>td,#pdfm .pg>tfoot>tr>td{padding:0}#pdfm{font:14px/1.4 "Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d2125;background:#fff;--card:#fff;--ink:#1d2125;--line:#d2d7cf;--mut:#5b6470;--ok:#1f7a45;--no:#c62d2d;--na:#6b7280;--acc:#f5c400;--bg:#fff}';
+function pdfJpegs(js){const enc=new TextEncoder(),P=[],X=[];let off=0;const add=x=>{const b=typeof x==="string"?enc.encode(x):x;P.push(b);off+=b.length},n=js.length;
+ add("%PDF-1.4\n");X[1]=off;add("1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n");
+ X[2]=off;add("2 0 obj\n<</Type/Pages/Count "+n+"/Kids["+js.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"]>>\nendobj\n");
+ js.forEach((j,i)=>{const p=3+i*3,c=p+1,im=p+2,cs="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+  X[p]=off;add(p+" 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</Im0 "+im+" 0 R>>>>/Contents "+c+" 0 R>>\nendobj\n");
+  X[c]=off;add(c+" 0 obj\n<</Length "+cs.length+">>\nstream\n"+cs+"\nendstream\nendobj\n");
+  X[im]=off;add(im+" 0 obj\n<</Type/XObject/Subtype/Image/Width "+j.w+"/Height "+j.h+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+j.d.length+">>\nstream\n");add(j.d);add("\nendstream\nendobj\n")});
+ const xr=off,N=3+n*3;let t="xref\n0 "+N+"\n0000000000 65535 f \n";for(let i=1;i<N;i++)t+=String(X[i]).padStart(10,"0")+" 00000 n \n";
+ add(t+"trailer\n<</Size "+N+"/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF");return new Blob(P,{type:"application/pdf"})}
+async function informePDF(s){
+ const W=794,Hp=1123,M=36,CW=W-2*M,HC=Hp-2*M,SC=2,html=reporte(s),css=document.querySelector("style").textContent+PCSS;
+ const m=document.createElement("div");m.id="pdfm";m.style.cssText="position:absolute;left:-10000px;top:0;width:"+CW+"px";m.innerHTML="<style>"+PCSS+"</style>"+html;document.body.appendChild(m);
+ const c0=m.getBoundingClientRect().top,els=[...m.querySelectorAll(".hero,.kpis,.alert,.good,.grid,.bars,.bt,.ck tr,.sg,.gal figure")].map(e=>{const r=e.getBoundingClientRect();return{t:r.top-c0,b:r.bottom-c0,bt:e.classList.contains("bt")}});
+ const tot=Math.max(m.scrollHeight,...els.map(e=>e.b));m.remove();
+ const pages=[];let y=0;
+ while(true){const lim=y+HC;if(tot<=lim+2){pages.push([y,tot]);break}
+  let br=lim;const cr=els.filter(e=>e.t<lim-1&&e.b>lim&&e.t>y+24).sort((a,b)=>a.t-b.t);if(cr.length)br=cr[0].t;
+  const hd=els.find(e=>e.bt&&Math.abs(e.b-br)<6&&e.t>y+24);if(hd)br=hd.t;
+  if(br<=y+10)br=lim;pages.push([y,br]);y=br}
+ const tmp=document.createElement("div");tmp.id="pdfm";tmp.innerHTML=html;const xh=new XMLSerializer().serializeToString(tmp),lbl=numOf(s)?"Inspección N.º "+numOf(s):"Inspección de cuadrilla",js=[];
+ for(let i=0;i<pages.length;i++){const a=pages[i][0],b=pages[i][1];
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+Hp+'"><foreignObject width="'+W+'" height="'+Hp+'"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:'+W+'px;height:'+Hp+'px;background:#fff;overflow:hidden"><style><![CDATA['+css+']]></style><div style="position:absolute;left:'+M+'px;top:'+M+'px;width:'+CW+'px;height:'+(b-a)+'px;overflow:hidden"><div style="position:absolute;left:0;top:'+(-a)+'px;width:'+CW+'px">'+xh+'</div></div><div style="position:absolute;left:'+M+'px;right:'+M+'px;bottom:12px;font:10px sans-serif;color:#5b6470;display:flex;justify-content:space-between"><span>'+esc(lbl)+'</span><span>Página '+(i+1)+' de '+pages.length+'</span></div></div></foreignObject></svg>';
+  const u="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+  const im=await new Promise((ok,ko)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=()=>ko(new Error("render"));x.src=u});
+  const cv=document.createElement("canvas");cv.width=W*SC;cv.height=Hp*SC;const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
+  js.push({w:cv.width,h:cv.height,d:Uint8Array.from(atob(cv.toDataURL("image/jpeg",.88).split(",")[1]),ch=>ch.charCodeAt(0))})}
+ return pdfJpegs(js)}
+async function descargarPDF(){toast("Generando PDF…");try{const bl=await informePDF(S),nm="informe-"+(numOf(S)||"inspeccion").replace(/[^\w-]+/g,"-")+"-"+hoy().split("/").join("-")+".pdf",u=URL.createObjectURL(bl),l=document.createElement("a");l.href=u;l.download=nm;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("PDF descargado: "+nm)}catch(e){console.error(e);toast("No se pudo generar el PDF. Probá con Imprimir.")}}
 function autoFH(){if(!S.obra.fm&&!Object.keys(S.it).length){S.obra.fecha=hoy();S.obra.hora=now().slice(11);persist()}}
 const persist=()=>{if(!store("ci_draft",S))toast("Memoria llena: guardá un respaldo JSON y borrá inspecciones viejas")};
 let tt;function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>t.style.display="none",3200)}
@@ -210,7 +239,7 @@ const V={
  <div class="row"><label class="f">Coordenadas GPS<input data-p="obra.gps" value="${esc(get("obra.gps"))}" placeholder="sin datos"></label><button data-a="gps">Usar mi ubicación</button></div>
  <div class="row">${fld("Fecha (dd/mm/aaaa)","obra.fecha","text",'inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"')}${fld("Hora","obra.hora","time")}</div><button data-a="ahora">Usar fecha y hora actuales del teléfono</button><br><br>
  <label class="f">Tipo de trabajo<select data-p="obra.tipo">${TIPOS.map(t=>`<option${get("obra.tipo")===t?" selected":""}>${t}</option>`).join("")}</select></label>
- ${fld("ART / n.º de cobertura","obra.art")}${fld("Inspector (quien realiza la visita)","obra.insp","text","readonly")}<label class="f">Logo del contratista${S.obra.logo?`<img src="${S.obra.logo}" alt="Logo del contratista" style="max-height:70px;display:block;margin:6px 0">`:""}<input type="file" accept="image/*" data-logo></label>${S.obra.logo?'<button data-a="dellogo">Quitar logo</button>':""}</div>`,
+ ${fld("ART / n.º de cobertura","obra.art")}${fld("Inspector (quien realiza la visita)","obra.insp")}<label class="f">Logo del contratista${S.obra.logo?`<img src="${S.obra.logo}" alt="Logo del contratista" style="max-height:70px;display:block;margin:6px 0">`:""}<input type="file" accept="image/*" data-logo></label>${S.obra.logo?'<button data-a="dellogo">Quitar logo</button>':""}</div>`,
  cuad:()=>`<h2>Cuadrilla</h2><div class="card"><h3>Listado de personal</h3><label class="f">Un nombre por línea (podés pegar una columna copiada de Excel)<textarea id="nom" rows="4">${esc(NOM.join("\n"))}</textarea></label>
  <div class="row"><button data-a="savenom">Guardar listado</button><label class="btn" style="text-align:center">Importar archivo (.txt o .csv)<input type="file" accept=".txt,.csv,text/plain,text/csv" hidden data-nom></label><button class="dng" data-a="delnom">Borrar listado</button></div></div>
  <div class="card"><datalist id="dl">${NOM.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><label class="f">Capataz / responsable de cuadrilla<input data-p="cuad.resp" list="dl" value="${esc(get("cuad.resp"))}"></label>
@@ -229,11 +258,11 @@ const V={
  <h3>Acciones correctivas</h3>${S.acc.map((a,i)=>`<div class="card">${fld("Acción","acc."+i+".t")}<div class="row">${fld("Responsable","acc."+i+".r")}${fld("Plazo (dd/mm/aaaa)","acc."+i+".p","text",'inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"')}<button class="dng" data-a="delacc" data-i="${i}">Quitar</button></div></div>`).join("")}
  <div class="row"><button data-a="addacc">Agregar acción</button><button data-a="autoacc">Cargar los ítems con NO</button></div><br>
  <div class="card"><h3>Fotos adicionales</h3><p class="mut">Fotos generales de la obra, aunque no haya incumplimientos.</p><div id="gal">${galHTML()}</div></div>
- <div class="card"><h3>Firmas</h3>${fld("Inspector (nombre)","obra.insp","text","readonly")}<canvas id="c-insp"></canvas><button data-a="clr" data-n="insp">Borrar firma</button>
+ <div class="card"><h3>Firmas</h3>${fld("Inspector (nombre)","obra.insp")}<canvas id="c-insp"></canvas><button data-a="clr" data-n="insp">Borrar firma</button>
  <br><br>${fld("Responsable de cuadrilla (nombre)","cuad.resp")}<canvas id="c-resp"></canvas><button data-a="clr" data-n="resp">Borrar firma</button></div>
  <div class="row"><button class="pri" data-a="save">Guardar inspección</button><button data-a="rep">Ver informe</button><button data-a="wa">Enviar resumen por WhatsApp</button></div>
  <p class="mut">Al guardar se asigna el N.º ${esc(S.num||nextLbl())} y la inspección pasa al historial.</p>`},
- rep:()=>`<div class="noprint row"><button data-tab="cierre">Volver</button><button class="pri" data-a="dlrep">Descargar informe</button><button data-a="print">Imprimir</button></div><p class="noprint mut">En el celular: tocá “Descargar informe”, abrilo con Chrome y tocá “Imprimir / guardar PDF” para obtener el PDF.</p><div class="rep">${reporte(S)}</div>`,
+ rep:()=>`<div class="noprint row"><button data-tab="cierre">Volver</button><button class="pri" data-a="dlrep">Descargar informe (PDF)</button><button data-a="print">Imprimir</button></div><p class="noprint mut">“Descargar informe” guarda un PDF en tamaño A4 en la carpeta Descargas del dispositivo.</p><div class="rep">${reporte(S)}</div>`,
  hist:()=>`<h2>Historial</h2><div class="card"><h3>Numeración y base de datos (Excel)</h3><p class="mut">Próximo N.º: <b>${esc(nextLbl())}</b>. Inspecciones sin exportar: <b id="exn">${vis().filter(e=>!e.exp).length}</b>.</p>
  <label class="f">Próximo n.º de ${esc(USR.nom)}<input id="seq" inputmode="numeric" value="${CN.seq+1}"></label>
  <button data-a="savecfg">Guardar próximo número</button><br><br>
@@ -291,7 +320,7 @@ function resumen(s){
  if((s.gal||[]).length)L.push("","📷 Fotos adicionales: "+s.gal.length+" (ver informe)");
  return L.join("\n")}
 /* ===== render ===== */
-function render(){if(!USR){login();return}document.body.classList.remove("lo");if(!S.num&&S.obra.insp!==USR.nom){S.obra.insp=USR.nom;persist()}if(tab==="obra")autoFH();nav();$("#app").innerHTML=V[tab]();head();$("#sub").textContent=USR.nom+" — N.º "+(S.num||nextLbl());if(tab==="cierre")["insp","resp"].forEach(sig);window.scrollTo(0,0)}
+function render(){if(!USR){login();return}document.body.classList.remove("lo");if(!S.num&&(!S.obra.im||!S.obra.insp)&&S.obra.insp!==USR.nom){S.obra.insp=USR.nom;persist()}if(tab==="obra")autoFH();nav();$("#app").innerHTML=V[tab]();head();$("#sub").textContent=USR.nom+" — N.º "+(S.num||nextLbl());if(tab==="cierre")["insp","resp"].forEach(sig);window.scrollTo(0,0)}
 function sig(n){
  const c=$("#c-"+n);if(!c)return;const dpr=window.devicePixelRatio||1;c.width=c.clientWidth*dpr;c.height=160*dpr;
  const g=c.getContext("2d");g.scale(dpr,dpr);g.lineWidth=2.2;g.lineCap="round";g.strokeStyle="#111";
@@ -309,7 +338,7 @@ function showOut(t){const o=$("#out");if(!o)return;o.style.display="block";o.val
 document.addEventListener("input",e=>{
  const t=e.target;
  if(t.dataset.p==="obra.fecha"||/^acc\.\d+\.p$/.test(t.dataset.p||"")){let v=t.value.replace(/\D/g,"").slice(0,8);t.value=v.length>4?v.slice(0,2)+"/"+v.slice(2,4)+"/"+v.slice(4):v.length>2?v.slice(0,2)+"/"+v.slice(2):v}
- if(t.dataset.p){if(/^cuad\.veh\.\d+\.d$/.test(t.dataset.p))t.value=t.value.toUpperCase();set(t.dataset.p,t.type==="checkbox"?t.checked:t.value);if(/^obra\.(fecha|hora)$/.test(t.dataset.p))S.obra.fm=1;if(/^cuad\.veh\.\d+\.t$/.test(t.dataset.p)){S.cuad.veh[+t.dataset.p.split(".")[2]].g=t.value==="Camión"?"s/grúa":"";const y=scrollY;render();scrollTo(0,y)}persist();if(t.dataset.p==="obra.insp"||t.dataset.p==="cuad.resp")document.querySelectorAll(`[data-p="${t.dataset.p}"]`).forEach(x=>{if(x!==t)x.value=t.value})}
+ if(t.dataset.p){if(/^cuad\.veh\.\d+\.d$/.test(t.dataset.p))t.value=t.value.toUpperCase();set(t.dataset.p,t.type==="checkbox"?t.checked:t.value);if(/^obra\.(fecha|hora)$/.test(t.dataset.p))S.obra.fm=1;if(t.dataset.p==="obra.insp")S.obra.im=1;if(/^cuad\.veh\.\d+\.t$/.test(t.dataset.p)){S.cuad.veh[+t.dataset.p.split(".")[2]].g=t.value==="Camión"?"s/grúa":"";const y=scrollY;render();scrollTo(0,y)}persist();if(t.dataset.p==="obra.insp"||t.dataset.p==="cuad.resp")document.querySelectorAll(`[data-p="${t.dataset.p}"]`).forEach(x=>{if(x!==t)x.value=t.value})}
  else if(t.dataset.o){const k=t.dataset.o;(S.it[k]=S.it[k]||{}).o=t.value;persist()}
  else if(t.dataset.g!==undefined){S.gal[+t.dataset.g].c=t.value;persist()}
  else if(t.id==="q"){q=t.value;$("#hl").innerHTML=histList()}
@@ -355,8 +384,7 @@ document.addEventListener("click",e=>{
  if(a==="autoacc"){const r=sc(S);r.fails.forEach(f=>{if(!S.acc.some(x=>x.t===f))S.acc.push({t:"Corregir — "+f})});persist();render()}
  if(a==="clr"){delete S.f[b.dataset.n];persist();sig(b.dataset.n);const c=$("#c-"+b.dataset.n);c.getContext("2d").clearRect(0,0,c.width,c.height)}
  if(a==="rep"){tab="rep";render()}
- if(a==="dlrep"){const h=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Informe de inspección</title><style>${document.querySelector("style").textContent}</style></head><body><main><div class="noprint" style="margin-bottom:12px"><button class="pri" onclick="window.print()">Imprimir / guardar PDF</button></div><div class="rep">${reporte(S)}</div></main></body></html>`,nm="informe-"+(S.obra.contratista||"inspeccion").replace(/[^\w]+/g,"-")+"-"+hoy().split("/").join("-")+".html",f=new File([h],nm,{type:"text/html"});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:nm}).catch(()=>{})}else{const u=URL.createObjectURL(f),l=document.createElement("a");l.href=u;l.download=nm;l.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}}
+ if(a==="dlrep"){descargarPDF();return}
  if(a==="print")window.print();
  if(a==="wa")window.open("https://wa.me/?text="+encodeURIComponent(resumen(S)),"_blank");
  if(a==="save"){
