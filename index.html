@@ -59,6 +59,7 @@ table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border:1px solid
 #out{width:100%;height:90px;margin-top:8px;display:none;font:.8rem monospace}
 @page{size:A4;margin:0}
 @media print{body::before,header,nav,#stop,.noprint,#toast,#dlg{display:none!important}body{background:#fff;color:#000;padding:0 12mm;font-size:12px}:root{--card:#fff;--ink:#000;--line:#bbb;--mut:#444;padding:0}main{padding:0;max-width:none}.sp{height:12mm}table{font-size:11px}td,th{padding:3px 5px}.ck tr,.gi,.kp,.br,.fb,.hero{break-inside:avoid}.rp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.qrb{text-align:center;margin:0 0 10px}.qrb svg{display:block;margin:0 auto 4px;border:1px solid var(--line)}.qrb small{color:var(--mut)}.gi.qrg svg{display:block;margin:4px 0;border:1px solid var(--line)}.gi.qrg{break-inside:avoid}
 .n{color:var(--mut);margin-right:2px}.pick{display:flex;gap:10px;align-items:center;min-height:44px;border-top:1px solid var(--line)}.pick input{width:20px;height:20px}
 .rh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.rh img{max-height:64px;max-width:160px;margin:0}
 .ck td:nth-child(1){width:30px}.ck td:nth-child(3){width:46px;text-align:center}.sg{display:flex;gap:16px}.sg>div{flex:1}.sg img{max-height:80px}
@@ -102,6 +103,9 @@ nav button{font-size:.85rem;color:#fff;min-height:62px;font-weight:700}
 .f input,.f select,.f textarea,.q{border:2px solid var(--ink);font-size:1.05rem;font-weight:500}
 .mut{color:var(--mut)}
 .chip,.crit,.cr{font-weight:800}
+nav button{border-top:7px solid var(--ts,transparent);font-weight:700}
+nav button+button{box-shadow:inset 1px 0 0 #343b41}
+nav button.on{background:var(--tc,var(--acc));color:var(--tx,#1d2125);box-shadow:none}
 </style>
 </head>
 <body>
@@ -114,7 +118,7 @@ nav button{font-size:.85rem;color:#fff;min-height:62px;font-weight:700}
 <div id="cam"></div>
 <script>
 /* ===== CONFIGURACIÓN: editá bloques e ítems. [texto, 1 = crítico (No cumple = detener tarea)] ===== */
-const CFG_VER="v2";
+const CFG_VER="v3";
 /* Usuarios: código (se usa en la numeración) y nombre. adm:1 = ve todas las inspecciones. */
 const USERS=[{cod:"001",nom:"USUARIO 001"},{cod:"525",nom:"ADMINISTRADOR 525",adm:1}];
 const MKEY="2843579866691965";
@@ -130,18 +134,66 @@ const CFG=[
 {n:"Grúas e izaje",i:[["Grúa o hidrogrúa con certificado de verificación vigente y carga máxima identificada",1],["Dispositivos de seguridad de la grúa operativos",1],["Accesorios de izaje (ganchos, cadenas, perchas, eslingas, fajas) en buen estado",0],["Operador de grúa capacitado",0],["Maniobra de izaje señalizada y delimitada",0]]}
 ];
 const ALLB=CFG.slice(),VB=CFG[6].i,GB=CFG[7].i;CFG.length=6;
+/* Checklist v3 (vigente). Cada pregunta: [texto, 1=crítico, código fijo]. La v2 de arriba se conserva solo para abrir inspecciones ya guardadas. */
+const ALLB3=[{"n": "Seguridad eléctrica: cinco reglas de oro", "i": [["Regla 1 – Corte efectivo: se desconectaron todas las fuentes de alimentación que pueden energizar la zona de trabajo", 1, "SEG-01"], ["Regla 2 – Bloqueo: dispositivos de maniobra bloqueados contra reconexión accidental y señalizados con la prohibición de operar", 1, "SEG-02"], ["Regla 3 – Prueba de ausencia de tensión: verificada con detector adecuado, probado antes de usarlo, en todos los conductores a intervenir", 1, "SEG-03"], ["Regla 4 – Puesta a tierra y en cortocircuito: instalada en los puntos previstos por el procedimiento", 1, "SEG-04"], ["Regla 5 – Delimitación de la zona de trabajo: área delimitada y señalizada para impedir el acceso de terceros", 0, "SEG-05"], ["Distancias de seguridad respetadas", 0, "SEG-06"], ["Herramientas aisladas y pértigas ensayadas y en buen estado", 0, "SEG-07"], ["Condiciones climáticas aptas para trabajar (sin lluvia fuerte, viento ni tormenta eléctrica)", 1, "SEG-08"], ["Tierras temporarias visibles desde el lugar de trabajo y colocadas por quien interviene", 0, "SEG-09"]]}, {"n": "Documentación y personal", "i": [["Responsable de tarea designado", 0, "DOC-01", "resp"], ["Análisis de trabajo seguro (ATS)", 1, "DOC-02"], ["Charla de seguridad previa", 0, "DOC-03"], ["Personal habilitado y capacitado para la tarea eléctrica que realiza", 1, "DOC-04"]]}, {"n": "EPP", "i": [["Casco dieléctrico en buen estado", 0, "EPP-01"], ["Protección ocular", 0, "EPP-02"], ["Protección auditiva", 0, "EPP-03"], ["Guantes de protección mecánica", 0, "EPP-04"], ["Guantes BT", 0, "EPP-05"], ["Guantes MT", 0, "EPP-06"], ["Calzado de seguridad dieléctrico", 0, "EPP-07"], ["Ropa de trabajo", 0, "EPP-08"]]}, {"n": "Trabajos en altura", "i": [["Cinturón tipo liniero en condiciones de uso", 1, "ALT-01"], ["Arnés de seguridad en condiciones de uso", 1, "ALT-02"], ["Cabo de amarre adecuado y en condiciones de uso", 1, "ALT-03"], ["Escaleras en buen estado, estables, bien apoyadas y dieléctricas cuando corresponda", 0, "ALT-04"], ["Poste verificado antes del ascenso: estado, estabilidad y retenidas", 1, "ALT-05"], ["Línea de vida o punto de anclaje verificado y apto", 1, "ALT-06"], ["Uso de arnés en barquilla", 1, "ALT-07"], ["Distancia a líneas energizadas respetada durante el trabajo en altura", 1, "ALT-08"]]}, {"n": "Señalización y área de trabajo", "i": [["Señalización vial según velocidad de calzada", 0, "SEN-01"], ["Señalización peatonal", 0, "SEN-02"]]}, {"n": "Excavaciones y zanjas", "i": [["Entibado o talud seguro en zanjas", 1, "EXC-01"], ["Escalera o rampa de salida de la zanja a distancia segura de cada trabajador", 0, "EXC-02"], ["Material excavado apartado del borde", 0, "EXC-03"], ["Interferencias (gas, agua, otros cables) consultadas", 0, "EXC-04"]]}, {"n": "Vehículos", "i": [["Frenos y luces en buen estado", 0, "VEH-01"], ["Espejos y carrocería en buen estado", 0, "VEH-02"], ["Cinturones de seguridad en buen estado", 0, "VEH-03"], ["Cubiertas en buen estado", 0, "VEH-04"], ["Documentación al día", 0, "VEH-05"], ["Herramientas y carga bien sujetas", 0, "VEH-06"], ["Botiquín completo", 0, "VEH-07"], ["Extintor vigente", 0, "VEH-08"]]}, {"n": "Grúas e izaje", "i": [["Grúa o hidrogrúa con certificado de verificación vigente y carga máxima identificada", 1, "GRU-01"], ["Dispositivos de seguridad de la grúa operativos", 1, "GRU-02"], ["Estabilizadores desplegados y apoyados sobre terreno firme", 1, "GRU-03"], ["Barquilla en buen estado", 1, "GRU-04"], ["Accesorios de izaje (ganchos, cadenas, perchas, eslingas, fajas) en buen estado", 0, "GRU-05"], ["Operador de grúa capacitado", 0, "GRU-06"], ["Maniobra de izaje señalizada y delimitada", 0, "GRU-07"]]}, {"n": "Orden, limpieza y ambiente", "i": [["Residuos y material sobrante retirados o acopiados en forma segura", 0, "ORD-01"], ["Sin derrames de aceite o combustible; kit antiderrames disponible si corresponde", 0, "ORD-02"]]}, {"n": "Herramientas y equipos", "i": [["Herramientas eléctricas portátiles con cables, fichas y protecciones en buen estado", 0, "HER-01"], ["Generador con puesta a tierra y protección diferencial", 0, "HER-02"], ["Extensiones y prolongadores en buen estado y apropiados para uso exterior", 0, "HER-03"]]}];
+const CFG3=ALLB3.slice(0,6),VB3=ALLB3[6].i,GB3=ALLB3[7].i,EXT3=ALLB3.slice(8);
 /* Listado de Contratista / Sector / Cuadrilla (pegá acá los nombres entre comillas, separados por coma) */
 const CONTR=["NMA", "INGENIOERIA DEL NOA", "CABLA", "EURO", "LBS", "PRIMONTI", "LAMBERTI", "CEA", "ARAGON", "SAG", "SDG", "CONCRETO", "DYNAMIS", "MONTI", "COMINTEL", "PRIVITERA", "HOFF", "GUZMAN", "ELECTROSHOP", "ROJAS", "CONECTA", "BASES y SOLUCIONES", "REDES", "TCT", "EQUIPOS ELECTRICOS", "NORMALIZACION Y PERDIDAS", "NSBR", "CCO", "OBRAS", "LECTURAS"];
+/* ===== QR (generador propio, sin librerías; corrección de errores M, versiones 1 a 10) ===== */
+const QR=(()=>{
+ const ECC=[10,16,26,18,24,16,18,22,22,26],BLK=[1,1,1,2,2,4,4,4,5,5];
+ const raw=v=>{let r=(16*v+128)*v+64;if(v>=2){const a=Math.floor(v/7)+2;r-=(25*a-10)*a-55;if(v>=7)r-=36}return r};
+ const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x}return z};
+ const rsDiv=n=>{const r=Array(n).fill(0);r[n-1]=1;let t=1;for(let i=0;i<n;i++){for(let j=0;j<n;j++){r[j]=mul(r[j],t);if(j+1<n)r[j]^=r[j+1]}t=mul(t,2)}return r};
+ const rsRem=(d,v)=>{const r=v.map(()=>0);for(const b of d){const f=b^r.shift();r.push(0);v.forEach((c,i)=>r[i]^=mul(c,f))}return r};
+ return function(text){
+  const by=[...new TextEncoder().encode(text)];let ver=1;
+  for(;ver<=10;ver++){const cc=ver<10?8:16;if(4+cc+8*by.length<=8*(Math.floor(raw(ver)/8)-ECC[ver-1]*BLK[ver-1]))break}
+  if(ver>10)return null;
+  const cap=Math.floor(raw(ver)/8)-ECC[ver-1]*BLK[ver-1],bits=[],put=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push((v>>>i)&1)};
+  put(4,4);put(by.length,ver<10?8:16);by.forEach(b=>put(b,8));
+  put(0,Math.min(4,cap*8-bits.length));while(bits.length%8)bits.push(0);
+  const dat=[];for(let i=0;i<bits.length;i+=8)dat.push(parseInt(bits.slice(i,i+8).join(""),2));
+  for(let k=0xEC;dat.length<cap;k^=0xEC^0x11)dat.push(k);
+  const nb=BLK[ver-1],el=ECC[ver-1],rc=Math.floor(raw(ver)/8),ns=nb-rc%nb,sl=Math.floor(rc/nb),dv=rsDiv(el),bl=[];
+  for(let i=0,k=0;i<nb;i++){const n=sl-el+(i<ns?0:1),d=dat.slice(k,k+n);k+=n;const e=rsRem(d,dv);if(i<ns)d.push(0);bl.push(d.concat(e))}
+  const cw=[];for(let i=0;i<bl[0].length;i++)bl.forEach((b,j)=>{if(i!==sl-el||j>=ns)cw.push(b[i])});
+  const N=ver*4+17,M=Array.from({length:N},()=>Array(N).fill(false)),F=Array.from({length:N},()=>Array(N).fill(false));
+  const sf=(x,y,d)=>{M[y][x]=d;F[y][x]=true};
+  for(let i=0;i<N;i++){sf(6,i,i%2===0);sf(i,6,i%2===0)}
+  const fin=(x,y)=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const d=Math.max(Math.abs(dx),Math.abs(dy)),xx=x+dx,yy=y+dy;if(xx>=0&&xx<N&&yy>=0&&yy<N)sf(xx,yy,d!==2&&d!==4)}};
+  fin(3,3);fin(N-4,3);fin(3,N-4);
+  if(ver>1){const na=Math.floor(ver/7)+2,st=Math.ceil((ver*4+4)/(na*2-2))*2,ps=[6];for(let p=N-7;ps.length<na;p-=st)ps.splice(1,0,p);
+   for(let i=0;i<na;i++)for(let j=0;j<na;j++){if((i===0&&j===0)||(i===0&&j===na-1)||(i===na-1&&j===0))continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)sf(ps[i]+dx,ps[j]+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)}}
+  const fmt=()=>{let r=0;/* ECC M = 00, máscara 0 */for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const b=((0<<10)|r)^0x5412,g=i=>((b>>>i)&1)!==0;
+   for(let i=0;i<6;i++)sf(8,i,g(i));sf(8,7,g(6));sf(8,8,g(7));sf(7,8,g(8));for(let i=9;i<15;i++)sf(14-i,8,g(i));
+   for(let i=0;i<8;i++)sf(N-1-i,8,g(i));for(let i=8;i<15;i++)sf(8,N-15+i,g(i));sf(8,N-8,true)};
+  fmt();
+  if(ver>=7){let r=ver;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const b=(ver<<12)|r;for(let i=0;i<18;i++){const c=((b>>>i)&1)!==0,a=N-11+i%3,q=Math.floor(i/3);sf(a,q,c);sf(q,a,c)}}
+  let i=0;for(let right=N-1;right>=1;right-=2){if(right===6)right=5;for(let v=0;v<N;v++)for(let j=0;j<2;j++){const x=right-j,y=((right+1)&2)===0?N-1-v:v;if(!F[y][x]&&i<cw.length*8){M[y][x]=((cw[i>>>3]>>>(7-(i&7)))&1)!==0;i++}}}
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!F[y][x]&&(x+y)%2===0)M[y][x]=!M[y][x];
+  fmt();return M}})();
+function qrSvg(t,px){const M=QR(t);if(!M)return"";const n=M.length+8;let d="";M.forEach((r,y)=>r.forEach((v,x)=>{if(v)d+="M"+(x+4)+" "+(y+4)+"h1v1h-1z"}));
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${px}" height="${px}" shape-rendering="crispEdges" role="img" aria-label="Código QR de la ubicación"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
+function gpsLink(o){const m=String((o&&o.gps)||"").match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);return m?"https://www.google.com/maps?q="+m[1]+","+m[2]:""}
+const qrBox=o=>{const u=gpsLink(o);return u?`<div class="qrb">${qrSvg(u,150)}<small>Escaneá el QR para abrir este punto en Google Maps</small></div>`:""};
 /* ===== utilidades ===== */
 const $=s=>document.querySelector(s);
 const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const now=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
 const hoy=()=>now().slice(0,10).split("-").reverse().join("/"),fh=o=>[o.fecha,o.hora].filter(Boolean).join(" "),dm=p=>p?p.split("-").reverse().join("/"):"";
-function BL(s){const o=CFG.map((b,bi)=>({n:b.n,i:b.i,p:""+bi,g:bi}));
- if(Object.keys(s.it||{}).some(k=>/^[67]-/.test(k))||(s.ver&&s.ver!==CFG_VER)){o.push({n:"Vehículos",i:VB,p:"6",g:6},{n:"Grúas e izaje",i:GB,p:"7",g:7});return o}
+const vOf=s=>s.ver||(Object.keys(s.it||{}).length?"v2":CFG_VER);
+const QK=(b,i)=>{const c=b.i[i][2];return c?(b.p?b.p+"-"+c:c):b.p+"-"+i};
+const ALLBof=s=>vOf(s)==="v3"?ALLB3:ALLB;
+function BL(s){
+ if(vOf(s)==="v3"){const o=CFG3.map((b,g)=>({n:b.n,i:b.i,p:"",g}));
+  ((s.cuad||{}).veh||[]).forEach((v,vi)=>{const k=v.k||"x"+vi,l="Vehículo "+(vi+1)+" – "+vl(v);o.push({n:l,v:l,i:VB3,p:"v"+k,g:6});if(v.t==="Camión"&&(v.g==="c/grúa"||v.g==="c/hidroelevador"))o.push({n:"Grúa e izaje – "+l,v:l,i:GB3,p:"g"+k,g:7})});
+  EXT3.forEach((b,j)=>o.push({n:b.n,i:b.i,p:"",g:8+j}));return o}
+ const o=CFG.map((b,bi)=>({n:b.n,i:b.i,p:""+bi,g:bi}));
+ if(Object.keys(s.it||{}).some(k=>/^[67]-/.test(k))||(s.ver&&s.ver!=="v2")){o.push({n:"Vehículos",i:VB,p:"6",g:6},{n:"Grúas e izaje",i:GB,p:"7",g:7});return o}
  ((s.cuad||{}).veh||[]).forEach((v,vi)=>{const k=v.k||"x"+vi,l="Vehículo "+(vi+1)+" – "+vl(v);o.push({n:l,v:l,i:VB,p:"v"+k,g:6});if(v.t==="Camión"&&v.g==="c/grúa")o.push({n:"Grúa e izaje – "+l,v:l,i:GB,p:"g"+k,g:7})});return o}
-function ITS(s){let n=0;const L=[];BL(s).forEach(b=>b.i.forEach((x,i)=>L.push({k:b.p+"-"+i,t:x[0],c:x[1],n:++n,b,i})));return L}
-const blank=()=>({id:Date.now().toString(36),obra:{fecha:hoy(),hora:now().slice(11),tipo:TIPOS[0]},cuad:{sel:[],veh:[]},it:{},acc:[],f:{}});
+function ITS(s){let n=0;const L=[];BL(s).forEach(b=>b.i.forEach((x,i)=>L.push({k:QK(b,i),t:x[0],c:x[1],f:x[3],n:++n,b,i})));return L}
+const blank=()=>({ver:CFG_VER,id:Date.now().toString(36),obra:{fecha:hoy(),hora:now().slice(11),tipo:TIPOS[0]},cuad:{sel:[],veh:[]},it:{},acc:[],f:{}});
 function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
 {const t=load("ci_theme");if(t)document.documentElement.dataset.theme=t}
@@ -150,11 +202,11 @@ const setNom=a=>{NOM=[...new Set(a.map(x=>x.replace(/^["']|["']$/g,"").trim()).f
 const vl=v=>v.t+(v.t==="Camión"?" "+(v.g||"s/grúa"):"")+" – Unidad "+(v.u||"s/n")+" – Dominio "+(v.d||"s/d");
 const numFmt=(c,n)=>((c.obra.fecha||"").split("/")[2]||new Date().getFullYear())+"-"+CN.cod+"-"+String(n).padStart(4,"0");
 const numOf=s=>s.num||(CN.cod?numFmt(s,CN.seq+1):""),nextLbl=()=>CN.cod?numFmt(S,CN.seq+1):"(definí tu código)";
-const COLS=()=>{let n=0;return["N.º inspección","Fecha","Hora","Versión checklist","Contratista / Sector / Cuadrilla","Comitente","Ubicación","GPS","Tipo de trabajo","ART","Código inspector/equipo","Cant. integrantes","Cant. vehículos","Cant. camiones","Cant. camiones c/grúa","Cant. camiones c/hidroelevador","Detalle vehículos","% cumplimiento","SI","NO","N/A","Críticos incumplidos","Detener tarea","Cant. acciones correctivas","Cant. fotos",...ALLB.map(b=>"% "+b.n),...ALLB.flatMap(b=>b.i.map(x=>String(++n).padStart(2,"0")+" "+x[0].replace(/^(Regla \d) – ([^:]+):.*/,"$1 $2").slice(0,60)))]};
+const COLS=()=>{let n=0;return["N.º inspección","Fecha","Hora","Versión checklist","Contratista / Sector / Cuadrilla","Comitente","Ubicación","GPS","Tipo de trabajo","ART","Código inspector/equipo","Cant. integrantes","Cant. vehículos","Cant. camiones","Cant. camiones c/grúa","Cant. camiones c/hidroelevador","Detalle vehículos","% cumplimiento","SI","NO","N/A","Críticos incumplidos","Detener tarea","Cant. acciones correctivas","Cant. fotos",...ALLB3.map(b=>"% "+b.n),...ALLB3.flatMap(b=>b.i.map(x=>x[2]+" "+x[0].replace(/^(Regla \d) – ([^:]+):.*/,"$1 $2").slice(0,60)))]};
 function fila(e){
  const r=sc(e),o=e.obra,c=e.cuad,v=(c.veh||[]).filter(x=>x.u||x.d),V={ok:"SI",no:"NO",na:"N/A"};let na=0,fo=(e.gal||[]).length;
- const L=ITS(e);L.forEach(x=>{const d=e.it[x.k]||{};if(d.e==="na")na++;if(d.f)fo++});const it=ALLB.flatMap((b,g)=>b.i.map((x,i)=>{const v=L.filter(y=>y.b.g===g&&y.i===i).map(y=>(e.it[y.k]||{}).e);return V[v.includes("no")?"no":v.includes("ok")?"ok":v.includes("na")?"na":""]||""}));
- return[e.num||"",o.fecha||"",o.hora||"",e.ver||CFG_VER,o.contratista||"",o.comitente||"",o.ubic||"",o.gps||"",o.tipo||"",o.art||"",(e.num||"").split("-")[1]||"",(c.sel||[]).length,v.length,v.filter(x=>x.t==="Camión").length,v.filter(x=>x.t==="Camión"&&x.g==="c/grúa").length,v.filter(x=>x.t==="Camión"&&x.g==="c/hidroelevador").length,v.map(x=>x.t+(x.t==="Camión"?" "+(x.g||"s/grúa"):"")+" U"+(x.u||"-")+" "+(x.d||"-")).join(" | "),r.p==null?"":r.p,r.ok,r.no,na,r.stop.length,r.stop.length?"SI":"NO",(e.acc||[]).length,fo,...r.B.map(b=>b.p==null?"":b.p),...it]}
+ const L=ITS(e);L.forEach(x=>{const d=e.it[x.k]||{};if(d.e==="na")na++;if(d.f)fo++});const it=ALLB3.flatMap(b=>b.i.map(x=>{const v=L.filter(y=>y.t===x[0]).map(y=>(e.it[y.k]||{}).e);return V[v.includes("no")?"no":v.includes("ok")?"ok":v.includes("na")?"na":""]||""}));
+ return[e.num||"",o.fecha||"",o.hora||"",vOf(e),o.contratista||"",o.comitente||"",o.ubic||"",o.gps||"",o.tipo||"",o.art||"",(e.num||"").split("-")[1]||"",(c.sel||[]).length,v.length,v.filter(x=>x.t==="Camión").length,v.filter(x=>x.t==="Camión"&&x.g==="c/grúa").length,v.filter(x=>x.t==="Camión"&&x.g==="c/hidroelevador").length,v.map(x=>x.t+(x.t==="Camión"?" "+(x.g||"s/grúa"):"")+" U"+(x.u||"-")+" "+(x.d||"-")).join(" | "),r.p==null?"":r.p,r.ok,r.no,na,r.stop.length,r.stop.length?"SI":"NO",(e.acc||[]).length,fo,...ALLB3.map(b=>{const z=r.B.find(q=>q.n===b.n);return z&&z.p!=null?z.p:""}),...it]}
 function exportar(modo,dest){
  
  vis().filter(e=>!e.num).reverse().forEach(e=>{e.num=numFmt(e,CN.seq+1);CN.seq++});store("ci_nums",NS);
@@ -223,7 +275,7 @@ const fld=(l,p,t="text",x="")=>`<label class="f">${l}<input type="${t}" data-p="
 const clsP=p=>p==null?"":p>=90?"g":p>=70?"a":"r";
 /* ===== puntaje y criticidad ===== */
 function sc(s){
- const L=ITS(s),B=ALLB.map((b,g)=>{let ok=0,no=0;L.forEach(x=>{if(x.b.g!==g)return;const e=(s.it[x.k]||{}).e;if(e==="ok")ok++;if(e==="no")no++});return{n:b.n,ok,no,tot:L.filter(x=>x.b.g===g).length,p:ok+no?Math.round(100*ok/(ok+no)):null}});
+ const L=ITS(s),B=ALLBof(s).map((b,g)=>{let ok=0,no=0;L.forEach(x=>{if(x.b.g!==g)return;const e=(s.it[x.k]||{}).e;if(e==="ok")ok++;if(e==="no")no++});return{n:b.n,ok,no,tot:L.filter(x=>x.b.g===g).length,p:ok+no?Math.round(100*ok/(ok+no)):null}});
  let ok=0,no=0,stop=[],fails=[];
  B.forEach(b=>{ok+=b.ok;no+=b.no});
  L.forEach(x=>{if((s.it[x.k]||{}).e==="no"){fails.push(x.b.n+": "+x.t);if(x.c)stop.push(x.t+(x.b.v?" – "+x.b.v:""))}});
@@ -247,17 +299,20 @@ function galHTML(){const g=S.gal||[];return `<div class="row"><button data-a="ca
 function ask(m,ok,lbl){const d=$("#dlg");d.innerHTML=`<div class="box" role="alertdialog" aria-modal="true"><h3>Advertencia !!!</h3><p>${esc(m)}</p><div class="row"><button data-d="0">Cancelar</button><button class="pri" data-d="1">${lbl||"Aceptar"}</button></div></div>`;d.className="on";d.onclick=e=>{const b=e.target.closest("button");if(!b)return;d.className="";if(b.dataset.d==="1")ok()}}
 /* ===== vistas ===== */
 const TABS=[["obra","Obra"],["cuad","Cuadrilla"],["veh","Vehículos"],["chk","Checklist"],["cierre","Cierre"],["hist","Historial"],];
-function nav(){$("#nav").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?"on":""}">${t[1]}</button>`).join("")}
+/* color de cada pestaña: [relleno si está activa, franja, texto de la activa] */
+const TC={obra:["#f5c400","#f5c400","#1d2125"],cuad:["#1d5fbf","#5b9bff","#fff"],veh:["#c2410c","#ff8a3d","#fff"],chk:["#1f7a45","#3fcf80","#fff"],cierre:["#c62d2d","#ff6b6b","#fff"],hist:["#5b6470","#aab3bc","#fff"]};
+function nav(){$("#nav").innerHTML=TABS.map(t=>{const c=TC[t[0]];return `<button data-tab="${t[0]}" class="${tab===t[0]?"on":""}" style="--tc:${c[0]};--ts:${c[1]};--tx:${c[2]}">${t[1]}</button>`}).join("")}
 function itemHTML(k){
  const y=ITS(S).find(z=>z.k===k),x=[y.t,y.c],d=S.it[k]||{},more=d.e==="no"||d.o||d.f||d.x,nu=y.n;
  return `<div class="it" data-k="${k}"><p><span class="n">${nu}.</span> ${/^Regla [^:]+:/.test(x[0])?x[0].replace(/^(Regla [^:]+:)(.*)$/,(m,a,b)=>"<b>"+esc(a)+"</b>"+esc(b)):esc(x[0])}${x[1]?'<span class="crit">crítico</span>':""}</p>
  <div class="seg">${[["ok","SI"],["no","NO"],["na","N/A"]].map(v=>`<button data-v="${v[0]}" class="${d.e===v[0]?"on":""}">${v[1]}</button>`).join("")}</div>
+ ${y.f==="resp"?`<input class="q" data-p="obra.rt" placeholder="Nombre del responsable de la tarea" value="${esc(S.obra.rt)}" style="margin-bottom:8px">`:""}
  ${more?`<input class="q" data-o="${k}" placeholder="Observación" value="${esc(d.o)}"><button class="ph" data-a="cam" data-k="${k}">Tomar foto</button><label class="ph">Elegir de la galería<input type="file" accept="image/*" hidden data-ph="${k}"></label>${d.f?`<img src="${d.f}" alt="Foto del ítem">`:""}`:`<button class="ph" data-a="more" data-k="${k}">+ Foto u observación</button>`}</div>`;
 }
 const V={
  obra:()=>`<h2>Datos de obra</h2><div class="card idc"><div><small>Planilla N.º</small><b>${esc(S.num||nextLbl())}</b></div><div><small>Inspector</small><b>${esc(S.obra.insp||USR.nom)}</b></div><button data-a="logout">Cerrar sesión</button></div><div class="card">
  ${fld("Comitente","obra.comitente")}<datalist id="dlc">${CONTR.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><label class="f">Contratista / Sector / Cuadrilla<input data-p="obra.contratista" list="dlc" autocomplete="off" value="${esc(get("obra.contratista"))}" placeholder="Elegí de la lista o escribí"></label>${fld("Ubicación / dirección","obra.ubic")}
- <div class="row"><label class="f">Coordenadas GPS<input data-p="obra.gps" value="${esc(get("obra.gps"))}" placeholder="sin datos"></label><button data-a="gps">Usar mi ubicación</button></div>
+ <div class="row"><label class="f">Coordenadas GPS<input data-p="obra.gps" value="${esc(get("obra.gps"))}" placeholder="Tocá «Usar mi ubicación»" readonly></label><button data-a="gps">Usar mi ubicación</button></div>${qrBox(S.obra)}
  <div class="row">${fld("Fecha (dd/mm/aaaa)","obra.fecha","text",'inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"')}${fld("Hora","obra.hora","time")}</div><button data-a="ahora">Usar fecha y hora actuales del teléfono</button><br><br>
  <label class="f">Tipo de trabajo<select data-p="obra.tipo">${TIPOS.map(t=>`<option${get("obra.tipo")===t?" selected":""}>${t}</option>`).join("")}</select></label>
  ${fld("ART / n.º de cobertura","obra.art")}${fld("Inspector (quien realiza la visita)","obra.insp")}<label class="f">Logo del contratista${S.obra.logo?`<img src="${S.obra.logo}" alt="Logo del contratista" style="max-height:70px;display:block;margin:6px 0">`:""}<input type="file" accept="image/*" data-logo></label>${S.obra.logo?'<button data-a="dellogo">Quitar logo</button>':""}</div>`,
@@ -271,7 +326,7 @@ const V={
  ${v.t==="Camión"?`<label class="f">Categoría<select data-p="cuad.veh.${i}.g">${["s/grúa","c/grúa","c/hidroelevador"].map(o=>`<option${(v.g||"s/grúa")===o?" selected":""}>${o}</option>`).join("")}</select></label>`:""}
  <div class="row">${fld("Número de unidad","cuad.veh."+i+".u")}${fld("Dominio","cuad.veh."+i+".d","text",'maxlength="9" autocapitalize="characters"')}</div></div>`).join("")||'<p class="mut">Todavía no cargaste vehículos.</p>'}
  <button class="pri" data-a="addveh">Agregar vehículo</button>`,
- chk:()=>{const B=BL(S);return `<h2>Checklist</h2>`+B.map(b=>`<section class="card"><div class="bh"><h3>${esc(b.n)}</h3><span class="mut">${b.i.filter((x,i)=>(S.it[b.p+"-"+i]||{}).e).length}/${b.i.length}</span></div>${b.i.map((x,i)=>itemHTML(b.p+"-"+i)).join("")}</section>`).join("")+(B.some(b=>b.g===6)?"":'<p class="mut">Cargá los vehículos en la pestaña Vehículos para habilitar su checklist.</p>')},
+ chk:()=>{const B=BL(S);return `<h2>Checklist</h2>`+B.map(b=>`<section class="card"><div class="bh"><h3>${esc(b.n)}</h3><span class="mut">${b.i.filter((x,i)=>(S.it[QK(b,i)]||{}).e).length}/${b.i.length}</span></div>${b.i.map((x,i)=>itemHTML(QK(b,i))).join("")}</section>`).join("")+(B.some(b=>b.g===6)?"":'<p class="mut">Cargá los vehículos en la pestaña Vehículos para habilitar su checklist.</p>')},
  cierre:()=>{const r=sc(S);return `<h2>Cierre</h2>
  <div class="card"><h3>Resultado</h3><p>Cumplimiento global: <b>${r.p==null?"sin datos":r.p+"%"}</b>. Respuestas NO: <b>${r.no}</b>.</p>
  ${r.stop.length?`<p class="tg">Hay ${r.stop.length} incumplimiento(s) crítico(s): detener la tarea.</p>`:""}
@@ -297,7 +352,7 @@ function histList(){
  if(!L.length)return `<p class="mut">${H.length?"Ninguna inspección coincide con la búsqueda.":"Todavía no hay inspecciones guardadas. Completá una y tocá “Guardar inspección” en Cierre."}</p>`;
  return L.map(({e,i})=>{const r=sc(e);let rc=0;
   if(norm(e.obra.contratista)){const old=H.slice(i+1).filter(x=>norm(x.obra.contratista)===norm(e.obra.contratista));
-   ITS(e).forEach(x=>{const k=x.k;if((e.it[k]||{}).e==="no"&&old.some(o=>(o.it[k]||{}).e==="no"))rc++})}
+   ITS(e).forEach(x=>{if((e.it[x.k]||{}).e!=="no")return;if(old.some(o=>vOf(o)===vOf(e)?(o.it[x.k]||{}).e==="no":ITS(o).some(y=>y.t===x.t&&(y.b.v||"")===(x.b.v||"")&&(o.it[y.k]||{}).e==="no")))rc++})}
   return `<div class="card"><div class="bh"><b>${e.num?"N.º "+esc(e.num)+": ":""}${esc(e.obra.contratista||"Sin contratista")} — ${esc(e.obra.ubic||"sin ubicación")}</b><span class="pill ${clsP(r.p)}">${r.p==null?"–":r.p+"%"}</span></div>
   <div class="mut">${esc(fh(e.obra))} · capataz: ${esc(e.cuad.resp||"–")}</div>
   ${r.stop.length?`<div class="tg">Detener tarea: ${r.stop.length} crítico(s)</div>`:""}${rc?`<div class="tg">${rc} reincidencia(s) respecto de inspecciones anteriores</div>`:""}
@@ -307,9 +362,9 @@ function reporte(s){
  const r=sc(s),o=s.obra,c=s.cuad,col=p=>p==null?"#6b7280":p>=90?"#1f7a45":p>=70?"#b87400":"#c62d2d";
  let n=0,na=0;
  const blq=BL(s).map((b,bi)=>{
-  const rows=b.i.map((x,i)=>{n++;const d=s.it[b.p+"-"+i]||{};if(!d.e&&!d.f&&!d.o)return"";if(d.e==="na")na++;
+  const rows=b.i.map((x,i)=>{n++;const d=s.it[QK(b,i)]||{};if(!d.e&&!d.f&&!d.o)return"";if(d.e==="na")na++;
    return `<tr class="${d.e==="no"?"rno":""}"><td>${n}</td><td>${esc(x[0])}${x[1]?'<span class="cr">CRÍTICO</span>':""}</td><td>${d.e?`<span class="chip ${d.e}">${{ok:"SI",no:"NO",na:"N/A"}[d.e]}</span>`:"–"}</td><td>${esc(d.o)}${d.f?`<img src="${d.f}" alt="">`:""}</td></tr>`}).join("");
-  let o2=0,n2=0;b.i.forEach((x,i)=>{const e=(s.it[b.p+"-"+i]||{}).e;if(e==="ok")o2++;if(e==="no")n2++});const B={p:o2+n2?Math.round(100*o2/(o2+n2)):null};
+  let o2=0,n2=0;b.i.forEach((x,i)=>{const e=(s.it[QK(b,i)]||{}).e;if(e==="ok")o2++;if(e==="no")n2++});const B={p:o2+n2?Math.round(100*o2/(o2+n2)):null};
   return rows?`<div class="blk"><div class="bt"><b>${bi+1}</b><span>${esc(b.n)}</span><em>${B.p==null?"":B.p+"%"}</em></div><table class="ck">${rows}</table></div>`:""}).join("");
  const gi=(l,v,w)=>v?`<div class="gi${w?" w":""}"><small>${l}</small>${esc(v)}</div>`:"";
  const veh=(c.veh||[]).filter(v=>v.u||v.d).map(vl).join("; ");
@@ -321,7 +376,7 @@ function reporte(s){
  <div class="hero"><div><div class="ey">Informe de inspección de cuadrilla${numOf(s)?" N.º "+esc(numOf(s)):""}</div><h2>${esc(o.contratista||"Cuadrilla")}</h2><div class="sub">${esc(o.ubic||"")}${o.gps?" ("+esc(o.gps)+")":""}</div><div class="meta">${esc(fh(o))}${o.tipo?" — "+esc(o.tipo):""}</div></div>${o.logo?`<img src="${o.logo}" alt="Logo del contratista">`:""}</div>
  <div class="kpis"><div class="gauge" style="--p:${r.p||0};--gc:${col(r.p)}"><b>${r.p==null?"–":r.p+"%"}</b><small>cumplimiento</small></div><div class="kp ok"><b>${r.ok}</b><small>SI</small></div><div class="kp no"><b>${r.no}</b><small>NO</small></div><div class="kp na"><b>${na}</b><small>N/A</small></div></div>
  ${r.stop.length?`<div class="alert">DETENER TAREA: incumplimiento crítico<ul>${r.stop.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:(r.p==null?"":'<div class="good">Sin incumplimientos críticos</div>')}
- <div class="grid">${gi("Comitente",o.comitente)}${gi("Contratista / Sector / Cuadrilla",o.contratista)}${gi("ART",o.art)}${gi("Inspector (realizó la visita)",o.insp)}${gi("Capataz",c.resp)}${gi("Integrantes",(c.sel||[]).join(", "),1)}${gi("Vehículos",veh,1)}${gi("Tareas asignadas",c.tareas,1)}</div>
+ <div class="grid">${gi("Comitente",o.comitente)}${gi("Contratista / Sector / Cuadrilla",o.contratista)}${gi("ART",o.art)}${gi("Inspector (realizó la visita)",o.insp)}${gi("Capataz",c.resp)}${gi("Responsable de tarea",o.rt)}${gi("Integrantes",(c.sel||[]).join(", "),1)}${gi("Vehículos",veh,1)}${gi("Tareas asignadas",c.tareas,1)}${gpsLink(o)?`<div class="gi qrg"><small>Ubicación en Google Maps</small>${qrSvg(gpsLink(o),104)}<small style="text-transform:none">Escaneá el QR para abrir el punto</small></div>`:""}</div>
  ${bars?`<div class="bars"><h3>Cumplimiento por bloque</h3>${bars}</div>`:""}
  ${blq}${acc}${gal}
  <div class="blk"><div class="bt"><b>F</b><span>Firmas</span></div><div class="sg">${fb(s.f.insp,"Inspector",o.insp)}${fb(s.f.resp,"Responsable de cuadrilla",c.resp)}</div></div>
@@ -330,7 +385,7 @@ function reporte(s){
 function resumen(s){
  const r=sc(s),o=s.obra,c=s.cuad,ic=p=>p==null?"⚪":p>=90?"🟢":p>=70?"🟡":"🔴";
  const L=["*INSPECCIÓN DE CUADRILLA"+(numOf(s)?" N.º "+numOf(s):"")+"*",""];
- [["Comitente",o.comitente],["Contratista / Sector / Cuadrilla",o.contratista],["Ubicación",o.ubic],["Fecha",fh(o)],["Tipo",o.tipo],["Inspector",o.insp],["Capataz",c.resp],["Integrantes",(c.sel||[]).join(", ")],["Vehículos",(c.veh||[]).filter(v=>v.u||v.d).map(vl).join("; ")]].forEach(x=>{if(x[1])L.push("*"+x[0]+":* "+x[1])});
+ [["Comitente",o.comitente],["Contratista / Sector / Cuadrilla",o.contratista],["Ubicación",o.ubic],["Fecha",fh(o)],["Tipo",o.tipo],["Inspector",o.insp],["Capataz",c.resp],["Responsable de tarea",o.rt],["Integrantes",(c.sel||[]).join(", ")],["Vehículos",(c.veh||[]).filter(v=>v.u||v.d).map(vl).join("; ")]].forEach(x=>{if(x[1])L.push("*"+x[0]+":* "+x[1])});
  L.push("","*Cumplimiento global: "+(r.p==null?"–":r.p+"%")+"* "+ic(r.p),"");
  r.B.forEach(b=>{if(b.p!=null)L.push(ic(b.p)+" "+b.n+": "+b.p+"%")});
  if(r.stop.length)L.push("","⛔ *DETENER TAREA*",...r.stop.map(x=>"• "+x));
@@ -341,7 +396,7 @@ function resumen(s){
  if((s.gal||[]).length)L.push("","📷 Fotos adicionales: "+s.gal.length+" (ver informe)");
  return L.join("\n")}
 /* ===== render ===== */
-function render(){if(!USR){login();return}document.body.classList.remove("lo");if(!S.num&&(!S.obra.im||!S.obra.insp)&&S.obra.insp!==USR.nom){S.obra.insp=USR.nom;persist()}if(tab==="obra")autoFH();nav();$("#app").innerHTML=V[tab]();head();$("#sub").textContent=USR.nom+" — N.º "+(S.num||nextLbl());if(tab==="cierre")["insp","resp"].forEach(sig);window.scrollTo(0,0)}
+function render(){if(!USR){login();return}if(!S.ver)S.ver=vOf(S);document.body.classList.remove("lo");if(!S.num&&(!S.obra.im||!S.obra.insp)&&S.obra.insp!==USR.nom){S.obra.insp=USR.nom;persist()}if(tab==="obra")autoFH();nav();$("#app").innerHTML=V[tab]();head();$("#sub").textContent=USR.nom+" — N.º "+(S.num||nextLbl());if(tab==="cierre")["insp","resp"].forEach(sig);window.scrollTo(0,0)}
 function sig(n){
  const c=$("#c-"+n);if(!c)return;const dpr=window.devicePixelRatio||1;c.width=c.clientWidth*dpr;c.height=160*dpr;
  const g=c.getContext("2d");g.scale(dpr,dpr);g.lineWidth=2.2;g.lineCap="round";g.strokeStyle="#111";
